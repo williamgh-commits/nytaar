@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>connieHeinz – Nytårsstream</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#050a18}
+#scene{position:absolute;width:1920px;height:1080px;transform-origin:0 0;color:#fff;font-family:var(--font),sans-serif;animation:ind 2s both;--acc:#ffd27a}
+@keyframes ind{from{opacity:0}}
+#video{object-fit:cover;mix-blend-mode:screen}
+canvas,#foto,#video{position:absolute;inset:0;width:1920px;height:1080px}
+#foto{background:center/cover;filter:brightness(.6)}
+.boks{position:absolute;top:140px;width:640px;height:790px;border:10px solid #eef2f7;background:linear-gradient(#08102855,#08102899);box-shadow:14px 16px 30px #0009,inset 8px 8px 22px #0006;text-shadow:5px 5px 4px #0008}
+#venstre{left:150px}#hoejre{right:150px}
+h1{font-size:54px;text-align:center;margin-top:24px;white-space:nowrap}
+h1::after{content:"";display:block;width:310px;height:4px;background:#fff;margin:8px auto;box-shadow:4px 4px 4px #0008}
+#hoejre h1{letter-spacing:14px}
+#tid{font-size:136px;font-weight:bold;text-align:center;margin-top:50px;font-variant-numeric:tabular-nums}
+#tid.slut{font-size:78px;color:var(--acc);text-shadow:0 0 30px var(--acc)}
+#aar{text-align:center;font:italic 120px Georgia,serif;color:var(--acc);margin-top:30px;text-shadow:0 0 35px #ffb84788}
+#besked,#medie{transition:opacity .8s,transform .8s}
+#besked{text-align:center;font-size:32px;margin-top:40px;padding:0 20px}
+#medie{position:absolute;bottom:40px;width:100%;display:flex;justify-content:center;align-items:center;gap:22px;font:700 54px Oswald,Impact,sans-serif}
+#medie i{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;box-shadow:5px 5px 8px #0008}
+#medie img{width:58px;height:58px}
+#medie i.egen img{width:88px;height:88px;object-fit:contain}
+.skjul{opacity:0;transform:translateY(12px)}
+#chat{position:absolute;left:22px;right:22px;top:125px;bottom:18px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;font:600 28px/1.35 "Segoe UI",sans-serif;text-shadow:2px 2px 3px #000;-webkit-mask-image:linear-gradient(transparent,#000 22%)}
+#chat p{overflow-wrap:anywhere;flex-shrink:0;transition:opacity 2s;animation:ind .4s}
+#chat img{height:34px;vertical-align:middle}
+#finale{position:absolute;top:28px;width:100%;text-align:center;font:italic bold 90px Georgia,serif;color:var(--acc);text-shadow:0 0 40px var(--acc);opacity:0;transition:opacity 2s}
+#lyd{position:fixed;bottom:12px;left:12px;padding:10px 18px;font-size:16px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="scene">
+  <canvas id="bg" width="1920" height="1080"></canvas>
+  <div id="foto" hidden></div>
+  <video id="video" loop muted autoplay playsinline hidden></video>
+  <canvas id="fx" width="1920" height="1080"></canvas>
+  <canvas id="sne" width="1920" height="1080"></canvas>
+  <div id="finale"></div>
+  <section class="boks" id="venstre">
+    <h1 id="titel"></h1><div id="tid"></div><div id="aar"></div><div id="besked"></div><div id="medie"></div>
+  </section>
+  <section class="boks" id="hoejre"><h1 id="chattitel"></h1><div id="chat"></div></section>
+</div>
+<button id="lyd" hidden>Slå lyd til</button>
+<script>
+const $=id=>document.getElementById(id), R=(a,b)=>a+Math.random()*(b-a);
+const STD={"twitchKanal": "connieheinz", "overskrift": "STREAMEN STARTER", "chatOverskrift": "CHAT", "nedtaellingTil": "2027-01-01T00:00:00+01:00", "minutter": 5, "slutTekst": "NU KØRER VI!", "aar": "2027", "beskeder": ["Find boblerne frem 🥂", "Skriv dit nytårsforsæt i chatten", "Husk beskyttelsesbrillerne 🎆"], "medier": [{"ikon": "tiktok", "farve": "#000000", "form": "18px", "tekst": "CONNIEHEINZ", "billede": ""}, {"ikon": "twitch/9146FF", "farve": "transparent", "form": "0", "tekst": "CONNIEHEINZ", "billede": ""}, {"ikon": "instagram", "farve": "linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)", "form": "24px", "tekst": "JOHAN_B2505", "billede": ""}, {"ikon": "discord", "farve": "#5865F2", "form": "50%", "tekst": "!DISCORD", "billede": ""}], "accentFarve": "#ffd27a", "skrifttype": "Trebuchet MS", "baggrundsbillede": "", "sne": true, "visChat": true, "chatFadeSekunder": 45, "fyrvaerkeri": 15, "lydstyrke": 0.8, "affyr": 0, "baggrundsvideo": "", "videoLyd": false};
+let C={}, raw='', maal=0, ws, kanal='', affyr=null, tidKey='';
+
+/* Skalering til alle størrelser */
+function skaler(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('scene').style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`}
+onresize=skaler;skaler();
+
+/* Indstillinger: hentes igen hvert 20. sekund */
+async function hent(){
+  try{
+    const svar=await fetch('config.json?t='+Date.now(),{cache:'no-store'});if(!svar.ok)return;
+    const t=await svar.text();
+    if(t!==raw){const ny=JSON.parse(t);raw=t;brug({...STD,...ny})}
+  }catch(e){console.warn('Fejl i config.json',e)}
+}
+function brug(c){
+  C=c;
+  $('titel').textContent=c.overskrift;
+  $('titel').style.fontSize=Math.min(54,1000/c.overskrift.length)+'px';
+  $('chattitel').textContent=c.chatOverskrift;
+  $('aar').textContent=c.aar;
+  $('scene').style.setProperty('--acc',c.accentFarve);
+  $('scene').style.setProperty('--font','"'+c.skrifttype+'"');
+  $('hoejre').hidden=!c.visChat;
+  $('foto').hidden=!c.baggrundsbillede;
+  $('foto').style.backgroundImage=`url("${c.baggrundsbillede}")`;
+  const v=$('video'), src=c.baggrundsvideo||'';
+  if((v.getAttribute('src')||'')!==src){v.hidden=!src;if(src){v.src=src;v.play().catch(()=>{})}else v.removeAttribute('src')}
+  v.muted=!c.videoLyd;v.volume=c.lydstyrke;
+  hentLyd(c);
+  const key=c.minutter+'|'+c.nedtaellingTil;
+  if(key!==tidKey){tidKey=key;
+    maal=c.minutter>0?Date.now()+c.minutter*60000:Date.parse(c.nedtaellingTil);
+    if(new URLSearchParams(location.search).has('test'))maal=Date.now()+15000;
+  }
+  if(affyr!==null&&c.affyr!==affyr)salve(12);
+  affyr=c.affyr;
+  const k=c.twitchKanal.toLowerCase().trim();
+  if(k!==kanal){kanal=k;$('chat').textContent='';if(ws)ws.close();else chat()}
+}
+
+/* Nedtælling */
+let slut=false;
+function ur(){
+  if(!maal)return;
+  const s=Math.max(0,Math.ceil((maal-Date.now())/1000)), to=n=>String(n).padStart(2,'0');
+  const nu=s===0, el=$('tid');
+  if(nu&&!slut)salve(30);
+  slut=nu;
+  const h=Math.floor(s/3600), m=Math.floor(s/60)%60;
+  el.className=nu?'slut':'';
+  el.textContent=nu?C.slutTekst:(h>=24?Math.floor(h/24)+'d '+to(h%24):h?to(h):'')+(h?':':'')+to(m)+':'+to(s%60);
+  el.style.fontSize=!nu&&h>=24?'100px':'';
+  $('finale').textContent=C.slutTekst;
+  $('finale').style.opacity=nu?1:0;
+}
+setInterval(ur,200);
+
+/* Skiftende beskeder og medier */
+let n=0;
+function skift(){
+  if(!C.medier)return;
+  const b=$('besked'), m=$('medie');
+  b.className=m.className='skjul';
+  setTimeout(()=>{
+    b.textContent=C.beskeder[n%C.beskeder.length]||'';
+    const x=C.medier[n%C.medier.length];n++;
+    m.textContent='';
+    if(x){const i=document.createElement('i'),img=new Image(),t=document.createElement('span');
+      i.style.background=x.billede?'none':x.farve;i.style.borderRadius=x.form;
+      if(x.billede){i.className='egen';i.style.boxShadow='none';img.src=x.billede}
+      else{img.src=`https://cdn.simpleicons.org/${x.ikon.includes('/')?x.ikon:x.ikon+'/white'}`;
+        if(x.farve==='transparent'){i.style.boxShadow='none';img.style.width=img.style.height='78px'}}
+      t.textContent=x.tekst;i.append(img);m.append(i,t)}
+    b.className=m.className='';
+  },800);
+}
+setInterval(skift,7000);
+
+/* Twitch-chat (anonym, kræver intet login) */
+function chat(){
+  ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen=()=>['CAP REQ :twitch.tv/tags twitch.tv/commands','NICK justinfan'+Math.floor(R(1000,99999)),'JOIN #'+kanal].forEach(x=>ws.send(x));
+  ws.onclose=()=>setTimeout(chat,2000);
+  ws.onmessage=e=>e.data.split('\r\n').forEach(linje);
+}
+function linje(l){
+  if(l.startsWith('PING'))return ws.send('PONG :tmi.twitch.tv');
+  const a=l.match(/^(?:@(\S+) )?(?::(\S+) )?(\w+) #\S+(?: :(.*))?$/);
+  if(!a)return;
+  const [,tags='',fra='',type,tekst='']=a;
+  const T=Object.fromEntries(tags.split(';').map(x=>x.split('=')));
+  const alle=[...$('chat').children];
+  if(type==='CLEARMSG')alle.filter(p=>p.dataset.id===T['target-msg-id']).forEach(p=>p.remove());
+  if(type==='CLEARCHAT')alle.filter(p=>!tekst||p.dataset.bruger===tekst).forEach(p=>p.remove());
+  if(type!=='PRIVMSG')return;
+  const p=document.createElement('p'),navn=document.createElement('b'),bruger=fra.split('!')[0];
+  p.dataset.id=T.id;p.dataset.bruger=bruger;
+  navn.textContent=(T['display-name']||bruger)+': ';navn.style.color=T.color||'#ff8a5c';
+  p.append(navn);
+  const tegn=[...tekst.replace(/^\x01ACTION |\x01$/g,'')], emotes=[];
+  (T.emotes||'').split('/').filter(Boolean).forEach(g=>{const [id,pos]=g.split(':');pos.split(',').forEach(r=>{const [s,t]=r.split('-').map(Number);emotes.push({id,s,t})})});
+  let i=0;
+  emotes.sort((x,y)=>x.s-y.s).forEach(m=>{
+    p.append(tegn.slice(i,m.s).join(''));
+    const img=new Image();img.src=`https://static-cdn.jtvnw.net/emoticons/v2/${m.id}/default/dark/2.0`;p.append(img);i=m.t+1;
+  });
+  p.append(tegn.slice(i).join(''));
+  $('chat').append(p);
+  while($('chat').children.length>25)$('chat').firstChild.remove();
+  if(C.chatFadeSekunder>0)setTimeout(()=>{p.style.opacity=0;setTimeout(()=>p.remove(),2000)},C.chatFadeSekunder*1000);
+}
+
+/* Baggrund: nattehimmel, måne, by og vand */
+const bg=$('bg').getContext('2d'), vinduer=[];
+(function(){
+  let g=bg.createLinearGradient(0,0,0,880);
+  g.addColorStop(0,'#030716');g.addColorStop(.65,'#132552');g.addColorStop(1,'#4a3a68');
+  bg.fillStyle=g;bg.fillRect(0,0,1920,1080);
+  for(let i=0;i<450;i++){bg.fillStyle=`rgba(255,255,255,${R(.15,.8)})`;bg.fillRect(R(0,1920),R(0,700),R(1,2.5),R(1,2.5))}
+  bg.shadowColor='#cfe0ff';bg.shadowBlur=60;bg.fillStyle='#eef3ff';bg.beginPath();bg.arc(960,200,46,0,7);bg.fill();bg.shadowBlur=0;
+  for(const [farve,min,max] of [['#141c3d',120,330],['#070b1a',50,210]])
+    for(let x=0;x<1920;){const w=R(50,130),h=R(min,max);bg.fillStyle=farve;bg.fillRect(x,880-h,w,h);
+      for(let y=895-h;y<865;y+=22)for(let v=x+10;v<x+w-12;v+=18)if(Math.random()<.2){bg.fillStyle='#ffcd7a';bg.fillRect(v,y,6,9);vinduer.push([v,y])}
+      x+=w+R(0,8)}
+  g=bg.createLinearGradient(0,880,0,1080);g.addColorStop(0,'#1b2448');g.addColorStop(1,'#02040b');
+  bg.fillStyle=g;bg.fillRect(0,880,1920,200);
+  for(let i=0;i<600;i++){const y=R(885,1080);bg.fillStyle=`rgba(255,200,120,${R(.03,.22)})`;bg.fillRect(R(0,1920),y,R(10,50),2)}
+})();
+setInterval(()=>{const [x,y]=vinduer[Math.floor(R(0,vinduer.length))];bg.fillStyle=Math.random()<.5?'#ffcd7a':'#0a1024';bg.fillRect(x,y,6,9)},300);
+
+/* Lyd: brag og knitren laves direkte i browseren */
+const ac=new AudioContext(), stoj=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
+stoj.getChannelData(0).forEach((_,i,d)=>d[i]=Math.random()*2-1);
+/* Udgang med ekko, så bragene ruller som udenfor */
+const ud=ac.createDynamicsCompressor(), ekko=ac.createDelay(1), igen=ac.createGain(), daemp=ac.createBiquadFilter();
+ud.connect(ac.destination);ekko.delayTime.value=.33;igen.gain.value=.35;daemp.frequency.value=900;
+ekko.connect(daemp).connect(igen).connect(ekko);igen.connect(ud);
+
+/* Rigtige optagelser */
+let klip=[], klipListe='';
+const spor=new Audio();spor.loop=true;
+async function hentLyd(c){
+  const src=c.lydspor||'';
+  if((spor.getAttribute('src')||'')!==src){if(src){spor.src=src;spor.play().catch(()=>{})}else{spor.pause();spor.removeAttribute('src')}}
+  spor.volume=c.lydstyrke;
+  const liste=JSON.stringify(c.lydfiler||[]);
+  if(liste===klipListe)return;
+  klipListe=liste;
+  const nye=await Promise.all(JSON.parse(liste).map(async f=>{try{return await ac.decodeAudioData(await (await fetch(f)).arrayBuffer())}catch(e){console.warn('Kan ikke læse',f)}}));
+  klip=nye.filter(Boolean);
+}
+function brag(){
+  if(ac.state!=='running'||!C.lydstyrke||spor.getAttribute('src'))return;
+  if(klip.length){
+    const s=ac.createBufferSource(), g=ac.createGain();
+    s.buffer=klip[Math.floor(R(0,klip.length))];s.playbackRate.value=R(.9,1.1);g.gain.value=C.lydstyrke;
+    s.connect(g).connect(ud);s.start(ac.currentTime+.12);return;
+  }
+  const v=R(.1,.3);
+  lyd(1800,.07,1.2,v,'highpass');lyd(600,.5,1.3,v);lyd(220,2.2,1.1,v+.02);lyd(70,1.4,1.6,v);
+  for(let i=0;i<35;i++)lyd(R(2500,6000),R(.015,.05),R(.04,.25),v+R(.4,1.8),'highpass');
+}
+function lyd(freq,laengde,styrke,vent,type='lowpass'){
+  if(ac.state!=='running'||!C.lydstyrke)return;
+  const t=ac.currentTime+vent, s=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain();
+  s.buffer=stoj;f.type=type;f.frequency.value=freq;
+  g.gain.setValueAtTime(styrke*C.lydstyrke,t);g.gain.exponentialRampToValueAtTime(.001,t+laengde);
+  s.connect(f).connect(g).connect(ud);g.connect(ekko);s.start(t,R(0,.3),laengde);
+}
+function lydTjek(){$('lyd').hidden=ac.state==='running'}
+$('lyd').onclick=()=>ac.resume().then(()=>{lydTjek();if(spor.getAttribute('src'))spor.play();if($('video').src)$('video').play()});
+setTimeout(lydTjek,800);
+
+/* Fyrværkeri */
+const fx=$('fx').getContext('2d'), raketter=[], gnister=[];
+const farver=['#ffd27a','#ff5d73','#6fd3ff','#8dff9e','#c99bff','#ffffff'];
+function raket(){
+  raketter.push({x:Math.random()<.6?R(800,1120):R(80,1840),y:880,vy:-R(13,17.5),vx:R(-1,1),f:farver[Math.floor(R(0,farver.length))]});
+  if(!klip.length&&!spor.getAttribute('src'))lyd(2500,.7,.06,0,'bandpass');
+}
+function salve(antal){for(let i=0;i<antal;i++)setTimeout(raket,i*220)}
+function eksplosion(r){
+  const slags=Math.floor(R(0,3)), antal=slags===1?90:150;
+  for(let i=0;i<antal;i++){
+    const v=slags===1?R(6.5,7):Math.sqrt(Math.random())*8, a=R(0,Math.PI*2);
+    gnister.push({x:r.x,y:r.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,liv:1,d:slags===2?.007:R(.012,.022),g:slags===2?.07:.05,f:slags===2?'#ffc766':r.f});
+  }
+  const sky=fx.createRadialGradient(r.x,r.y,0,r.x,r.y,320);
+  sky.addColorStop(0,r.f+'55');sky.addColorStop(1,r.f+'00');
+  fx.fillStyle=sky;fx.fillRect(r.x-320,r.y-320,640,640);
+  brag();
+}
+function streg(p,w){fx.strokeStyle=p.f;fx.lineWidth=w;fx.beginPath();fx.moveTo(p.x,p.y);fx.lineTo(p.x-p.vx*2,p.y-p.vy*2);fx.stroke()}
+let sidst=0, naeste=0;
+const sne=$('sne').getContext('2d'), fnug=Array.from({length:180},()=>({x:R(0,1920),y:R(0,1080),r:R(1,3.5)}));
+function tegn(t){
+  requestAnimationFrame(tegn);
+  if(t-sidst<15)return;sidst=t;
+  fx.globalAlpha=1;fx.globalCompositeOperation='destination-out';fx.fillStyle='rgba(0,0,0,.2)';fx.fillRect(0,0,1920,1080);
+  fx.globalCompositeOperation='lighter';fx.lineCap='round';
+  if(C.fyrvaerkeri>0&&t>naeste){raket();naeste=t+R(.6,1.4)*(slut?500:14000/C.fyrvaerkeri)}
+  for(let i=raketter.length;i--;){const r=raketter[i];r.x+=r.vx;r.y+=r.vy;r.vy+=.18;streg(r,3);if(r.vy>-2){eksplosion(r);raketter.splice(i,1)}}
+  for(let i=gnister.length;i--;){const p=gnister[i];p.vx*=.97;p.vy=p.vy*.97+p.g;p.x+=p.vx;p.y+=p.vy;p.liv-=p.d;
+    if(p.liv<=0){gnister.splice(i,1);continue}fx.globalAlpha=p.liv;streg(p,2.6)}
+  sne.clearRect(0,0,1920,1080);
+  if(C.sne){sne.fillStyle='#ffffffaa';for(const f of fnug){f.y=(f.y+f.r*.4)%1080;f.x+=Math.sin(t/1500+f.r*9)*.4;sne.beginPath();sne.arc(f.x,f.y,f.r,0,7);sne.fill()}}
+}
+requestAnimationFrame(tegn);
+/* Virker også uden config.json */
+brug(STD);skift();salve(8);
+hent();
+setInterval(hent,20000);
+</script>
+</body>
+</html>
