@@ -1,0 +1,55 @@
+{
+  "twitchKanal": "connieheinz",
+  "overskrift": "STREAMEN STARTER",
+  "chatOverskrift": "CHAT",
+  "nedtaellingTil": "2027-01-01T00:00:00+01:00",
+  "minutter": 5,
+  "slutTekst": "NU KØRER VI!",
+  "aar": "2027",
+  "beskeder": [
+    "Find boblerne frem 🥂",
+    "Skriv dit nytårsforsæt i chatten",
+    "Husk beskyttelsesbrillerne 🎆"
+  ],
+  "medier": [
+    {
+      "ikon": "tiktok",
+      "farve": "#000000",
+      "form": "18px",
+      "tekst": "CONNIEHEINZ",
+      "billede": ""
+    },
+    {
+      "ikon": "twitch/9146FF",
+      "farve": "transparent",
+      "form": "0",
+      "tekst": "CONNIEHEINZ",
+      "billede": ""
+    },
+    {
+      "ikon": "instagram",
+      "farve": "linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)",
+      "form": "24px",
+      "tekst": "JOHAN_B2505",
+      "billede": ""
+    },
+    {
+      "ikon": "discord",
+      "farve": "#5865F2",
+      "form": "50%",
+      "tekst": "!DISCORD",
+      "billede": ""
+    }
+  ],
+  "accentFarve": "#ffd27a",
+  "skrifttype": "Trebuchet MS",
+  "baggrundsbillede": "indbygget",
+  "sne": true,
+  "visChat": true,
+  "chatFadeSekunder": 45,
+  "fyrvaerkeri": 7,
+  "lydstyrke": 0.4,
+  "affyr": 0,
+  "baggrundsvideo": "",
+  "videoLyd": false
+}
